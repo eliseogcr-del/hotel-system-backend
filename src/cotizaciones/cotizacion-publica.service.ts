@@ -257,16 +257,23 @@ export class CotizacionPublicaService {
       .neq('estado', 'bloqueada');
     if (error) throw error;
 
-    const disponibles: any[] = [];
-    for (const candidata of (candidatas ?? []) as any[]) {
-      const resultado = await this.disponibilidad.validar(client, {
-        hotelId,
-        habitacionId: candidata.id,
-        checkinPrevisto: checkinISO,
-        checkoutPrevisto: checkoutISO,
-      });
-      if (resultado.disponible) disponibles.push(candidata);
-    }
+    // Antes: un await secuencial por habitación (N round-trips a Supabase
+    // uno tras otro) -- con las 24 habitaciones de Jorge Chávez esto medía
+    // ~8.7s en producción (caso real: /integraciones/.../disponibilidad).
+    // Cada validación es independiente de las demás (solo lee datos de ESA
+    // habitación puntual), así que se disparan todas juntas.
+    const resultados = await Promise.all(
+      ((candidatas ?? []) as any[]).map(async (candidata) => {
+        const resultado = await this.disponibilidad.validar(client, {
+          hotelId,
+          habitacionId: candidata.id,
+          checkinPrevisto: checkinISO,
+          checkoutPrevisto: checkoutISO,
+        });
+        return resultado.disponible ? candidata : null;
+      }),
+    );
+    const disponibles = resultados.filter((c): c is any => c !== null);
 
     return disponibles.sort((a, b) => a.hab_numero - b.hab_numero);
   }
