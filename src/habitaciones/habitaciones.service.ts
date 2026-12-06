@@ -489,9 +489,17 @@ export class HabitacionesService {
     habitacionId: string,
     notas: string,
   ) {
+    // .trim() antes de decidir si está "vacío" -- sin esto, una nota que
+    // quedó en solo espacios (ej. se escribió y se borró el texto pero
+    // quedó un espacio suelto) se guarda como " " en vez de null. Eso no
+    // es solo un dato sucio: NotasCelda (Habitaciones.tsx) decide si
+    // muestra "+ nota" o el texto real con `notas || '+ nota'" -- un " "
+    // es verdadero en JS, así que la celda queda con un espacio invisible
+    // en vez del botón "+ nota", dando la impresión de que no se puede
+    // agregar ninguna nota (caso real: hab. 505).
     const { data, error } = await client
       .from('habitaciones')
-      .update({ notas_operativas: notas || null })
+      .update({ notas_operativas: notas.trim() || null })
       .eq('id', habitacionId)
       .eq('hotel_id', hotelId)
       .select('id, notas_operativas')
