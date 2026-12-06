@@ -441,7 +441,12 @@ export function Habitaciones() {
     setAccionandoHabId(hab.id);
     try {
       await api.patch(`/hoteles/${hotelActual.hotelId}/habitaciones/${hab.id}/notas`, { notas });
-      setHabitaciones((prev) => prev.map((h) => (h.id === hab.id ? { ...h, notas_operativas: notas || null } : h)));
+      // .trim() para que el estado local en pantalla quede igual que lo que
+      // el backend terminó guardando (ActualizarNotas también hace trim),
+      // y no se vea distinto hasta el próximo refresh.
+      setHabitaciones((prev) =>
+        prev.map((h) => (h.id === hab.id ? { ...h, notas_operativas: notas.trim() || null } : h)),
+      );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudieron guardar las notas');
     } finally {

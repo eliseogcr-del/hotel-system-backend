@@ -1326,9 +1326,13 @@ export class EstadiasService {
   ) {
     const estadia = await this.cargarEstadiaHotel(client, hotelId, estadiaId);
 
+    // .trim() antes de decidir si está "vacío" -- mismo motivo que
+    // HabitacionesService.actualizarNotas(): un " " suelto queda
+    // "verdadero" para `notas || '+ nota'` en NotasCelda (Habitaciones.tsx)
+    // y la celda se ve en blanco en vez de mostrar "+ nota".
     const { error } = await client
       .from('reserva_habitacion')
-      .update({ observaciones: dto.notas })
+      .update({ observaciones: dto.notas.trim() || null })
       .eq('id', estadia.reserva_habitacion.id);
     if (error) throw error;
 

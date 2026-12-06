@@ -372,9 +372,13 @@ export class TareasHkService {
   ) {
     await this.cargarTareaHotel(client, hotelId, tareaId);
 
+    // .trim() antes de decidir si está "vacío" -- mismo motivo que
+    // HabitacionesService.actualizarNotas(): un " " suelto queda
+    // "verdadero" para `notas || '+ nota'` en NotasCelda (Habitaciones.tsx)
+    // y la celda se ve en blanco en vez de mostrar "+ nota".
     const { error } = await client
       .from('tareas_hk')
-      .update({ notas: dto.notas || null })
+      .update({ notas: dto.notas?.trim() || null })
       .eq('id', tareaId);
     if (error) throw error;
 
