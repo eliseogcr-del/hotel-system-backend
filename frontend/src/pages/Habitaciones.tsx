@@ -175,6 +175,7 @@ interface FotosCocheraEstado {
   cocheraId: string;
   numero: string;
   tamano: 'grande' | 'chica';
+  esExterna: boolean;
   foto1Url: string | null;
   foto1Descripcion: string | null;
   foto2Url: string | null;
@@ -571,6 +572,7 @@ export function Habitaciones() {
         cocheraId: c.id,
         numero: c.numero,
         tamano: c.tamano as 'grande' | 'chica',
+        esExterna: c.es_externa,
         foto1Url: fotos.foto1_url,
         foto1Descripcion: fotos.foto1_descripcion,
         foto2Url: fotos.foto2_url,
@@ -1078,6 +1080,7 @@ export function Habitaciones() {
           cocheraId={fotosCocheraModal.cocheraId}
           numero={fotosCocheraModal.numero}
           tamano={fotosCocheraModal.tamano}
+          esExterna={fotosCocheraModal.esExterna}
           foto1Url={fotosCocheraModal.foto1Url}
           foto1Descripcion={fotosCocheraModal.foto1Descripcion}
           foto2Url={fotosCocheraModal.foto2Url}

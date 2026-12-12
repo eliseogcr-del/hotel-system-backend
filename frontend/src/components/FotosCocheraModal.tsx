@@ -16,6 +16,7 @@ interface Props {
   cocheraId: string;
   numero: string;
   tamano: 'grande' | 'chica';
+  esExterna: boolean;
   foto1Url: string | null;
   foto1Descripcion: string | null;
   foto2Url: string | null;
@@ -34,6 +35,7 @@ export function FotosCocheraModal({
   cocheraId,
   numero,
   tamano,
+  esExterna,
   foto1Url,
   foto1Descripcion,
   foto2Url,
@@ -43,8 +45,14 @@ export function FotosCocheraModal({
 }: Props) {
   const [foto1, setFoto1] = useState(foto1Url);
   const [foto2, setFoto2] = useState(foto2Url);
-  const [desc1, setDesc1] = useState(foto1Descripcion ?? MEDIDAS_SUGERIDAS[tamano]);
-  const [desc2, setDesc2] = useState(foto2Descripcion ?? MEDIDAS_SUGERIDAS[tamano]);
+  // Las medidas sugeridas son las de las cocheras PROPIAS del hotel -- una
+  // cochera externa (un playón de terceros) no tiene por qué medir lo
+  // mismo, así que precargarlas ahí era engañoso (caso real reportado:
+  // "Cochera Externa" mostraba 2.10x5.40x2.25m de sugerencia sin que nadie
+  // las hubiera medido). Para una externa, el campo arranca vacío.
+  const medidaSugerida = esExterna ? '' : MEDIDAS_SUGERIDAS[tamano];
+  const [desc1, setDesc1] = useState(foto1Descripcion ?? medidaSugerida);
+  const [desc2, setDesc2] = useState(foto2Descripcion ?? medidaSugerida);
   const [desc1Guardada, setDesc1Guardada] = useState(foto1Descripcion ?? '');
   const [desc2Guardada, setDesc2Guardada] = useState(foto2Descripcion ?? '');
   const [subiendoSlot, setSubiendoSlot] = useState<1 | 2 | null>(null);
