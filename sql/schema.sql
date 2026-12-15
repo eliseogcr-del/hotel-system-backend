@@ -414,7 +414,10 @@ create table movimientos_cuenta (
     -- (con_mascota/cobro_mascota); 'cargo_mascota' es un cobro puntual que
     -- recepción registra durante la estadía (ej. mascota no declarada al
     -- reservar), pagable al momento igual que consumo_bazar/desayuno.
-    tipo text not null check (tipo in ('alquiler','consumo_bazar','pago','early','late','ajuste','cochera','desayuno','mascota','cargo_mascota')),
+    -- 'pax' es un cargo libre por persona adicional, monto a criterio del
+    -- recepcionista -- mismo comportamiento que 'cochera' (deuda pendiente,
+    -- no genera su propio ingreso de caja).
+    tipo text not null check (tipo in ('alquiler','consumo_bazar','pago','early','late','ajuste','cochera','desayuno','mascota','cargo_mascota','pax')),
     monto numeric(10,2) not null,       -- positivo = cargo, negativo = abono/pago
     metodo_pago text check (metodo_pago in ('efectivo','transferencia','yape','tarjeta')),
     producto_id uuid references productos_bazar(id),

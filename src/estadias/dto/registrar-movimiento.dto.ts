@@ -16,6 +16,9 @@ import {
 // no declarada al reservar) que recepción registra durante la estadía,
 // pagable al momento igual que consumo_bazar/desayuno -- ver
 // migracion_cargo_mascota.sql.
+// 'pax' es un cargo libre por persona adicional: el recepcionista pone el
+// monto a mano, sin catálogo -- mismo comportamiento que 'cochera' (queda
+// como deuda pendiente de la estadía, no genera su propio ingreso de caja).
 export type TipoMovimientoCuenta =
   | 'alquiler'
   | 'consumo_bazar'
@@ -26,7 +29,8 @@ export type TipoMovimientoCuenta =
   | 'cochera'
   | 'desayuno'
   | 'mascota'
-  | 'cargo_mascota';
+  | 'cargo_mascota'
+  | 'pax';
 
 export type MetodoPago = 'efectivo' | 'transferencia' | 'yape' | 'tarjeta';
 
@@ -42,6 +46,7 @@ export class RegistrarMovimientoDto {
     'desayuno',
     'mascota',
     'cargo_mascota',
+    'pax',
   ])
   tipo: TipoMovimientoCuenta;
 
