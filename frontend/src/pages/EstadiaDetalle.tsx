@@ -99,7 +99,7 @@ interface Cochera {
   es_externa: boolean;
 }
 
-const TIPOS_MOVIMIENTO = ['pago', 'consumo_bazar', 'desayuno', 'cargo_mascota', 'ajuste', 'early', 'late', 'cochera'];
+const TIPOS_MOVIMIENTO = ['pago', 'consumo_bazar', 'desayuno', 'cargo_mascota', 'ajuste', 'early', 'late', 'cochera', 'pax'];
 const METODOS = ['efectivo', 'transferencia', 'yape', 'tarjeta'];
 const ORIGENES = ['telefono', 'whatsapp', 'booking', 'airbnb', 'directo', 'walkin'];
 const TIPOS_VEHICULO = [
@@ -119,6 +119,7 @@ const TIPO_LABEL: Record<string, string> = {
   early: 'Early (entrada temprana)',
   late: 'Late (salida tardía)',
   cochera: 'Cochera',
+  pax: 'PAX (persona adicional)',
 };
 
 interface TipoDesayuno {
