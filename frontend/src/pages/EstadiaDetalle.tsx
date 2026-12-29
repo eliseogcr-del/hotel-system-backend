@@ -240,11 +240,14 @@ export function EstadiaDetalle() {
     setAccionando(true);
     setError(null);
     try {
-      await api.post(`/hoteles/${hotelActual.hotelId}/estadias/${id}/checkout`, {
+      // El POST ya responde con la estadía actualizada (misma forma que
+      // cargar()) -- usarla directo ahorra un viaje de red completo que
+      // antes se pedía de nuevo sin necesidad, justo después de guardar.
+      const actualizada = await api.post<EstadiaDetalleData>(`/hoteles/${hotelActual.hotelId}/estadias/${id}/checkout`, {
         checkoutReal: new Date(checkoutReal).toISOString(),
       });
       setMostrarCheckout(false);
-      cargar();
+      setEstadia(actualizada);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo hacer el checkout');
     } finally {
@@ -262,8 +265,10 @@ export function EstadiaDetalle() {
     setAccionando(true);
     setError(null);
     try {
-      await api.post(`/hoteles/${hotelActual.hotelId}/estadias/${id}/deshacer-checkout`);
-      cargar();
+      const actualizada = await api.post<EstadiaDetalleData>(
+        `/hoteles/${hotelActual.hotelId}/estadias/${id}/deshacer-checkout`,
+      );
+      setEstadia(actualizada);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo deshacer el checkout');
     } finally {
@@ -277,8 +282,10 @@ export function EstadiaDetalle() {
     setAccionando(true);
     setError(null);
     try {
-      await api.post(`/hoteles/${hotelActual.hotelId}/estadias/${id}/movimientos/${movimientoId}/anular`);
-      cargar();
+      const actualizada = await api.post<EstadiaDetalleData>(
+        `/hoteles/${hotelActual.hotelId}/estadias/${id}/movimientos/${movimientoId}/anular`,
+      );
+      setEstadia(actualizada);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo anular el cargo');
     } finally {
@@ -299,13 +306,16 @@ export function EstadiaDetalle() {
     setAccionando(true);
     setError(null);
     try {
-      await api.patch(`/hoteles/${hotelActual.hotelId}/estadias/${id}/movimientos/${movimientoId}`, {
-        monto: Number(montoEdicion),
-        metodoPago: teniaMetodo ? metodoEdicion : undefined,
-        notas: notasEdicion,
-      });
+      const actualizada = await api.patch<EstadiaDetalleData>(
+        `/hoteles/${hotelActual.hotelId}/estadias/${id}/movimientos/${movimientoId}`,
+        {
+          monto: Number(montoEdicion),
+          metodoPago: teniaMetodo ? metodoEdicion : undefined,
+          notas: notasEdicion,
+        },
+      );
       setEditandoMovimientoId(null);
-      cargar();
+      setEstadia(actualizada);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo editar el movimiento');
     } finally {
@@ -458,9 +468,10 @@ export function EstadiaDetalle() {
           origenActual={estadia.reserva_habitacion.reservas?.origen ?? 'walkin'}
           observacionesActual={estadia.reserva_habitacion.observaciones}
           onClose={() => setMostrarEditar(false)}
-          onGuardado={() => {
+          onGuardado={(actualizada) => {
             setMostrarEditar(false);
-            cargar();
+            if (actualizada) setEstadia(actualizada);
+            else cargar();
           }}
         />
       )}
@@ -533,7 +544,7 @@ export function EstadiaDetalle() {
           tipoCambio={tipoCambio}
           cajaAbierta={cajaAbierta}
           soloPagoAjuste={estadia.estado_actual === 'finalizada'}
-          onRegistrado={cargar}
+          onRegistrado={setEstadia}
         />
       )}
 
@@ -705,7 +716,7 @@ function EditarEstadiaModal({
   origenActual: string;
   observacionesActual: string | null;
   onClose: () => void;
-  onGuardado: () => void;
+  onGuardado: (estadia?: EstadiaDetalleData) => void;
 }) {
   const isMobile = useIsMobile();
 
@@ -944,10 +955,17 @@ function EditarEstadiaModal({
       if (Object.keys(cambiosHuesped).length > 0) {
         await api.patch(`/hoteles/${hotelId}/huespedes/${huespedId}`, cambiosHuesped);
       }
+      // Si también se tocó la estadía, ese PATCH ya responde con la
+      // estadía completa y recién recargada (incluye el cambio de huésped
+      // de arriba, porque se vuelve a consultar todo junto) -- se la pasa
+      // al padre para que la use directo en vez de pedirla de nuevo. Solo
+      // si lo único que cambió fue el huésped (sin tocar la estadía) no hay
+      // ninguna respuesta así disponible, y el padre tiene que recargar.
+      let actualizada: EstadiaDetalleData | undefined;
       if (Object.keys(cambiosEstadia).length > 0) {
-        await api.patch(`/hoteles/${hotelId}/estadias/${estadiaId}`, cambiosEstadia);
+        actualizada = await api.patch<EstadiaDetalleData>(`/hoteles/${hotelId}/estadias/${estadiaId}`, cambiosEstadia);
       }
-      onGuardado();
+      onGuardado(actualizada);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         setError(
@@ -1481,7 +1499,7 @@ function RegistrarMovimientoForm({
   tipoCambio: TipoCambioVigente | null;
   cajaAbierta: boolean;
   soloPagoAjuste: boolean;
-  onRegistrado: () => void;
+  onRegistrado: (estadia: EstadiaDetalleData) => void;
 }) {
   const tiposDisponibles = soloPagoAjuste ? TIPOS_MOVIMIENTO.filter((t) => t === 'pago' || t === 'ajuste') : TIPOS_MOVIMIENTO;
   const [tipo, setTipo] = useState('pago');
@@ -1555,7 +1573,7 @@ function RegistrarMovimientoForm({
     }
     setEnviando(true);
     try {
-      await api.post(`/hoteles/${hotelId}/estadias/${estadiaId}/movimientos`, {
+      const actualizada = await api.post<EstadiaDetalleData>(`/hoteles/${hotelId}/estadias/${estadiaId}/movimientos`, {
         tipo,
         monto: Number(monto),
         moneda: tipo === 'pago' && moneda === 'USD' ? 'USD' : undefined,
@@ -1572,7 +1590,11 @@ function RegistrarMovimientoForm({
       setProductoId('');
       setTipoDesayunoId('');
       setCantidad('1');
-      onRegistrado();
+      // Esta respuesta ya es la estadía completa y recién recalculada --
+      // usarla directo en vez de pedirla de nuevo (como hacía onRegistrado
+      // antes, llamando a cargar()) evita duplicar, cada vez que se guarda
+      // un pago, un viaje de red completo que ya era redundante.
+      onRegistrado(actualizada);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo registrar el movimiento');
     } finally {
