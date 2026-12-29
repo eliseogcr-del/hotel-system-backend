@@ -1010,35 +1010,49 @@ export class EstadiasService {
     // checkout_real ya es una columna del nivel superior y el .order() sí
     // ordena las filas que se van a paginar.
     if (filtros.estado === 'finalizada') {
-      // Búsqueda por nombre/doc, resuelta ANTES y APARTE del resto de filtros:
-      // PostgREST devuelve 500 (Internal server error, reportado en
-      // producción) con un .or() a 3 niveles de profundidad
-      // (reserva_habitacion.reservas.huespedes) -- el único lugar del
-      // archivo que necesita esa profundidad, porque acá `estadias` es la
-      // tabla de nivel superior (necesario para que el .order('checkout_real')
-      // de más abajo sí reordene filas -- ver el comentario grande unas
-      // líneas arriba). El .or() a 2 niveles (reservas.huespedes) sí
-      // funciona, ya probado en construirQuery(): se reusa ese mismo patrón
-      // partiendo de reserva_habitacion para obtener primero los IDs de
-      // estadía que calzan, acotados a un tope razonable (no el `.in()` con
-      // cientos de ids que ya se evitó antes -- un término de búsqueda real
-      // acota el resultado por sí solo).
+      // Búsqueda por nombre/doc Y/O por N° de habitación, resueltas ANTES y
+      // APARTE del resto de filtros: PostgREST devuelve 500 ("Internal
+      // server error" genérico, reportado en producción) con un filtro a 2+
+      // niveles de profundidad (reserva_habitacion.habitaciones.hab_numero,
+      // reserva_habitacion.reservas.huespedes) cuando hay más de un embed
+      // `!inner` hermano en el mismo nivel -- justo el caso acá, porque
+      // `estadias` es la tabla de nivel superior (necesario para que el
+      // .order('checkout_real') de más abajo sí reordene filas -- ver el
+      // comentario grande unas líneas arriba) y `reserva_habitacion` embebe
+      // a la vez `habitaciones!inner` y `reservas!inner`. El filtro a 1 nivel
+      // (habitaciones.hab_numero, reservas.huespedes) sí funciona, ya
+      // probado en construirQuery(): se reusa ese mismo patrón partiendo de
+      // reserva_habitacion para obtener primero los IDs de estadía que
+      // calzan, recién con esos IDs se arma/pagina/ordena la consulta real
+      // sobre estadias con un simple .in('id', ...).
       let idsEstadiaFiltrados: string[] | null = null;
-      if (busqueda) {
+      if (busqueda || filtros.habNumero) {
+        // huespedes!inner solo cuando hay texto de búsqueda (igual que
+        // embedHuespedes en construirQuery()) -- con el join normal, filtrar
+        // solo por habitación no excluye reservas a nombre de una empresa
+        // (huesped_id null).
+        const embedHuespedesFiltro = busqueda ? 'huespedes!inner' : 'huespedes';
         let qBusqueda = client
           .from('reserva_habitacion')
           .select(
             `estadias!inner(id), habitaciones!inner(hab_numero),
-             reservas!inner(hotel_id, huespedes!inner(nombres, apellidos, nro_doc, ruc, razon_social))`,
+             reservas!inner(hotel_id, ${embedHuespedesFiltro}(nombres, apellidos, nro_doc, ruc, razon_social))`,
           )
           .eq('reservas.hotel_id', hotelId)
-          .eq('estadias.estado_actual', 'finalizada')
-          .limit(LIMITE_BUSQUEDA_FINALIZADAS);
-        for (const palabra of busqueda.split(/\s+/)) {
-          qBusqueda = qBusqueda.or(
-            `nombres.ilike.%${palabra}%,apellidos.ilike.%${palabra}%,nro_doc.ilike.%${palabra}%,ruc.ilike.%${palabra}%,razon_social.ilike.%${palabra}%`,
-            { referencedTable: 'reservas.huespedes' },
-          );
+          .eq('estadias.estado_actual', 'finalizada');
+        if (busqueda) {
+          // Tope defensivo solo para texto libre: un término corto podría
+          // matchear cientos de huéspedes de TODO el hotel (ver
+          // LIMITE_BUSQUEDA_FINALIZADAS más arriba). Filtrar por habitación
+          // ya acota el resultado solo a esa habitación puntual, así que no
+          // necesita el mismo tope.
+          qBusqueda = qBusqueda.limit(LIMITE_BUSQUEDA_FINALIZADAS);
+          for (const palabra of busqueda.split(/\s+/)) {
+            qBusqueda = qBusqueda.or(
+              `nombres.ilike.%${palabra}%,apellidos.ilike.%${palabra}%,nro_doc.ilike.%${palabra}%,ruc.ilike.%${palabra}%,razon_social.ilike.%${palabra}%`,
+              { referencedTable: 'reservas.huespedes' },
+            );
+          }
         }
         if (filtros.habNumero) {
           qBusqueda = qBusqueda.eq('habitaciones.hab_numero', Number(filtros.habNumero));
@@ -1090,9 +1104,12 @@ export class EstadiasService {
         if (filtros.facturable !== undefined) {
           q = q.eq('facturable', filtros.facturable === 'true');
         }
-        if (filtros.habNumero) {
-          q = q.eq('reserva_habitacion.habitaciones.hab_numero', Number(filtros.habNumero));
-        }
+        // filtros.habNumero ya se resolvió arriba (idsEstadiaFiltrados) --
+        // filtrarlo OTRA VEZ acá, directo sobre
+        // reserva_habitacion.habitaciones.hab_numero, es lo que causaba el
+        // 500: dos embeds `!inner` hermanos (habitaciones Y reservas) bajo
+        // reserva_habitacion, cada uno con su propio filtro anidado al mismo
+        // tiempo, es una combinación que PostgREST no resuelve bien acá.
         if (filtros.checkinDesde) {
           q = q.gte(
             'reserva_habitacion.fecha_hora_checkin_prevista',
