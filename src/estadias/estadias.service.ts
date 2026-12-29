@@ -992,7 +992,7 @@ export class EstadiasService {
       return q;
     };
 
-    // Paginación de 100 en 100 solo para 'finalizada' -- es el único
+    // Paginación de 10 en 10 solo para 'finalizada' -- es el único
     // estado cuyo historial crece sin límite; pendiente/en_curso siempre
     // están acotados a lo que hay activo hoy, así que se siguen trayendo
     // completos.
@@ -1128,7 +1128,7 @@ export class EstadiasService {
       const { count, error: countError } = await construirQueryFinalizada({ count: 'exact', head: true });
       if (countError) throw countError;
       const total = count ?? 0;
-      const porPagina = 100;
+      const porPagina = 10;
 
       if (total === 0) {
         return { data: [], total: 0 };

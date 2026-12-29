@@ -71,11 +71,12 @@ export function Estadias() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
-  // Paginación de 100 en 100: solo tiene efecto (el backend la ignora en
+  // Paginación de 10 en 10: solo tiene efecto (el backend la ignora en
   // los demás casos) cuando el filtro de estado es 'finalizada', el único
-  // historial que crece sin límite.
+  // historial que crece sin límite -- mantener este valor igual al
+  // porPagina de EstadiasService.listar().
   const [pagina, setPagina] = useState(1);
-  const POR_PAGINA = 100;
+  const POR_PAGINA = 10;
 
   useEffect(() => {
     const t = setTimeout(() => setBusquedaAplicada(busqueda.trim()), 300);
