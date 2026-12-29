@@ -872,10 +872,18 @@ function EditarEstadiaModal({
       const cambiosEstadia: Record<string, string | number | boolean> = {};
       const tarifaNum = Number(tarifaDiaNueva);
       if (tarifaNum !== tarifaActual) cambiosEstadia.tarifaDiaNueva = tarifaNum;
-      if (checkoutEditadoManual) {
+      // Siempre se manda la fecha/hora de salida absoluta (checkoutPrevistoNuevo)
+      // en vez del delta relativo (diasAdicionales) -- este último tiene un
+      // tope de -90 en el backend pensado para quien llama a la API
+      // directamente sin ver un preview antes de guardar (ver
+      // actualizar-estadia.dto.ts). Acá, cambiar "Noches" ya recalculó
+      // checkoutPrevisto más arriba (cambiarNoches()) preservando la hora que
+      // tenía, así que da exactamente el mismo resultado que editar la fecha
+      // a mano, pero sin ese tope -- antes, corregir un error de digitación
+      // grande (ej. 270 noches por error en vez de 1) quedaba bloqueado acá
+      // mismo y solo se podía arreglar por SQL directo en la base de datos.
+      if (checkoutEditadoManual || nochesTotal !== diasActuales) {
         cambiosEstadia.checkoutPrevistoNuevo = new Date(checkoutPrevisto).toISOString();
-      } else if (nochesTotal !== diasActuales) {
-        cambiosEstadia.diasAdicionales = nochesTotal - diasActuales;
       }
       if (nroPersonas !== nroPersonasActual) cambiosEstadia.nroPersonas = nroPersonas;
       if (incluyeDesayuno !== incluyeDesayunoActual) cambiosEstadia.incluyeDesayuno = incluyeDesayuno;
